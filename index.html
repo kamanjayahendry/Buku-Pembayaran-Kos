@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Laporan Pembayaran Anak Kos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<!-- CDN Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+body { font-family: Arial, sans-serif; background:#f0f2f5; padding:20px; }
+.container { max-width:850px; margin:auto; background:white; padding:25px; border-radius:12px; box-shadow:0 3px 10px rgba(0,0,0,0.15);}
+h2, h3 { margin-top:0; }
+input, select, button { width:100%; padding:10px; margin:6px 0; border-radius:6px; border:1px solid #ccc; font-size:15px; box-sizing:border-box;}
+button { background:#007bff; border:none; color:white; cursor:pointer; font-weight:bold; }
+button:hover { background:#0056c7; }
+table { width:100%; border-collapse:collapse; margin-top:15px;}
+th, td { border:1px solid #ddd; padding:10px; text-align:left; vertical-align:middle;}
+th { background:#007bff; color:white; }
+.btn-hapus { padding:6px 10px; background:#e53e3e; color:white; border:none; border-radius:6px; cursor:pointer; }
+.btn-hapus:hover { opacity:0.9; }
+.line { border-top:2px solid #ddd; margin:25px 0; }
+.info-saldo { margin-top:12px; font-weight:bold; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h2>🏠 Laporan Pembayaran Anak Kos</h2>
+<p>Catat pembayaran bulanan anak kos, filter per bulan & tahun, hapus data, dan cetak PDF.</p>
+
+<h3>Input Pembayaran</h3>
+<label>Nama Penyewa</label>
+<input type="text" id="nama" placeholder="Contoh: Budi">
+
+<label>Tanggal Pembayaran</label>
+<input type="date" id="tanggal">
+
+<label>Bulan Pembayaran</label>
+<select id="bulan">
+    <option value="0">Januari</option>
+    <option value="1">Februari</option>
+    <option value="2">Maret</option>
+    <option value="3">April</option>
+    <option value="4">Mei</option>
+    <option value="5">Juni</option>
+    <option value="6">Juli</option>
+    <option value="7">Agustus</option>
+    <option value="8">September</option>
+    <option value="9">Oktober</option>
+    <option value="10">November</option>
+    <option value="11">Desember</option>
+</select>
+
+<label>Tahun Pembayaran</label>
+<select id="tahun"></select>
+
+<label>Harga Kos (Rp)</label>
+<input type="number" id="harga" placeholder="Contoh: 500000">
+
+<button onclick="tambahPembayaran()">Tambah Pembayaran</button>
+
+<div class="line"></div>
+
+<h3>Filter Bulan & Tahun</h3>
+<label>Pilih Bulan</label>
+<select id="bulanFilter" onchange="renderTabel()">
+    <option value="0">Januari</option>
+    <option value="1">Februari</option>
+    <option value="2">Maret</option>
+    <option value="3">April</option>
+    <option value="4">Mei</option>
+    <option value="5">Juni</option>
+    <option value="6">Juli</option>
+    <option value="7">Agustus</option>
+    <option value="8">September</option>
+    <option value="9">Oktober</option>
+    <option value="10">November</option>
+    <option value="11">Desember</option>
+</select>
+
+<label>Pilih Tahun</label>
+<select id="tahunFilter" onchange="renderTabel()"></select>
+
+<div class="line"></div>
+
+<h3>Data Pembayaran</h3>
+<table id="tabel">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Nama</th>
+            <th>Tanggal</th>
+            <th>Bulan</th>
+            <th>Tahun</th>
+            <th>Harga (Rp)</th>
+            <th>Aksi</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<p class="info-saldo">Total Pembayaran Bulan Terpilih: Rp <span id="totalBulan">0</span></p>
+
+<div class="line"></div>
+<button onclick="cetakPDF()">Cetak Laporan PDF Bulanan</button>
+
+</div>
+
+<script>
+// ---------------- DATA ----------------
+let data = JSON.parse(localStorage.getItem("kosData") || "[]");
+
+// ---------------- TAHUN ----------------
+function isiTahun(){
+    const tahunSekarang = new Date().getFullYear();
+    const select1 = document.getElementById("tahun");
+    const select2 = document.getElementById("tahunFilter");
+    select1.innerHTML = ""; select2.innerHTML = "";
+    for(let t=tahunSekarang; t>=tahunSekarang-10; t--){
+        select1.innerHTML += `<option value="${t}">${t}</option>`;
+        select2.innerHTML += `<option value="${t}">${t}</option>`;
+    }
+}
+isiTahun();
+
+// ---------------- RENDER TABEL ----------------
+function renderTabel(){
+    const tbody = document.querySelector("#tabel tbody");
+    tbody.innerHTML = "";
+
+    const bulan = parseInt(document.getElementById("bulanFilter").value);
+    const tahun = parseInt(document.getElementById("tahunFilter").value);
+
+    const filtered = data.filter(d => d.bulan===bulan && d.tahun===tahun);
+    let total = 0;
+
+    filtered.forEach((d, idx)=>{
+        total += d.harga;
+        const row = `<tr>
+            <td>${idx+1}</td>
+            <td>${d.nama}</td>
+            <td>${d.tanggal}</td>
+            <td>${d.bulan+1}</td>
+            <td>${d.tahun}</td>
+            <td>Rp ${d.harga.toLocaleString()}</td>
+            <td><button class="btn-hapus" onclick="hapus(${data.indexOf(d)})">Hapus</button></td>
+        </tr>`;
+        tbody.innerHTML += row;
+    });
+
+    document.getElementById("totalBulan").innerText = total.toLocaleString();
+}
+renderTabel();
+
+// ---------------- TAMBAH PEMBAYARAN ----------------
+function tambahPembayaran(){
+    const nama = document.getElementById("nama").value.trim();
+    const tanggal = document.getElementById("tanggal").value;
+    const bulan = parseInt(document.getElementById("bulan").value);
+    const tahun = parseInt(document.getElementById("tahun").value);
+    const harga = parseInt(document.getElementById("harga").value);
+
+    if(!nama || !tanggal || !harga){
+        alert("Nama, tanggal, dan harga wajib diisi!");
+        return;
+    }
+
+    data.push({nama, tanggal, bulan, tahun, harga});
+    localStorage.setItem("kosData", JSON.stringify(data));
+    renderTabel();
+
+    // Reset form
+    document.getElementById("nama").value = "";
+    document.getElementById("tanggal").value = "";
+    document.getElementById("harga").value = "";
+}
+
+// ---------------- HAPUS ----------------
+function hapus(index){
+    if(confirm("Hapus data pembayaran ini?")){
+        data.splice(index,1);
+        localStorage.setItem("kosData", JSON.stringify(data));
+        renderTabel();
+    }
+}
+
+// ---------------- CETAK PDF ----------------
+function cetakPDF(){
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    const bulan = parseInt(document.getElementById("bulanFilter").value);
+    const tahun = parseInt(document.getElementById("tahunFilter").value);
+    const filtered = data.filter(d => d.bulan===bulan && d.tahun===tahun);
+
+    if(filtered.length===0){
+        alert("Tidak ada data untuk bulan & tahun ini!");
+        return;
+    }
+
+    doc.setFontSize(14);
+    doc.text(`LAPORAN PEMBAYARAN ANAK KOS`,14,15);
+    doc.setFontSize(11);
+    doc.text(`Bulan: ${document.getElementById("bulanFilter").options[bulan].text} ${tahun}`,14,23);
+    doc.text(`Tanggal Cetak: ${new Date().toLocaleDateString("id-ID")}`,14,30);
+
+    const rows = filtered.map(d => [
+        d.nama,
+        d.tanggal,
+        d.bulan+1,
+        d.tahun,
+        "Rp " + d.harga.toLocaleString()
+    ]);
+
+    doc.autoTable({
+        head: [["Nama","Tanggal","Bulan","Tahun","Harga (Rp)"]],
+        body: rows,
+        startY:35,
+        styles:{fontSize:10}
+    });
+
+    const total = filtered.reduce((t,d)=>t+d.harga,0);
+    doc.text(`Total Pembayaran Bulan Ini: Rp ${total.toLocaleString()}`,14,doc.lastAutoTable.finalY + 10);
+
+    doc.save(`laporan-kos-${bulan+1}-${tahun}.pdf`);
+}
+
+// Jalankan render awal
+renderTabel();
+</script>
+
+</body>
+</html>
